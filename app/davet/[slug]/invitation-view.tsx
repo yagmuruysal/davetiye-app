@@ -1,9 +1,6 @@
-
-
-
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
 
@@ -38,7 +35,6 @@ type LoveStoryItem = {
 
 function useCountdown(targetDate: string) {
     const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 })
-
     useEffect(() => {
         const target = new Date(targetDate).getTime()
         function tick() {
@@ -54,20 +50,127 @@ function useCountdown(targetDate: string) {
         const interval = setInterval(tick, 1000)
         return () => clearInterval(interval)
     }, [targetDate])
-
     return timeLeft
 }
 
 function FadeIn({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
     return (
         <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 0.6, delay }}
+            initial={{ opacity: 0, y: 28, filter: 'blur(4px)' }}
+            whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            viewport={{ once: true, margin: '-80px' }}
+            transition={{ duration: 0.9, delay, ease: [0.22, 1, 0.36, 1] }}
         >
             {children}
         </motion.div>
+    )
+}
+
+function AnimatedTitle({ text, className }: { text: string; className: string }) {
+    const letters = text.split('')
+    return (
+        <h1 className={className} aria-label={text}>
+            {letters.map((char, i) => (
+                <motion.span
+                    key={i}
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.5 + i * 0.045, duration: 0.5, ease: 'easeOut' }}
+                    style={{ display: 'inline-block' }}
+                >
+                    {char === ' ' ? '\u00A0' : char}
+                </motion.span>
+            ))}
+        </h1>
+    )
+}
+
+function FallingPetals() {
+    const petals = useMemo(
+        () =>
+            Array.from({ length: 14 }).map((_, i) => ({
+                id: i,
+                left: Math.random() * 100,
+                delay: Math.random() * 8,
+                duration: 9 + Math.random() * 6,
+                size: 14 + Math.random() * 10,
+                drift: (Math.random() - 0.5) * 80,
+                symbol: ['🌸', '🌿', '✿'][i % 3],
+            })),
+        []
+    )
+
+    return (
+        <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+            {petals.map((p) => (
+                <motion.span
+                    key={p.id}
+                    initial={{ y: '-10vh', x: 0, opacity: 0, rotate: 0 }}
+                    animate={{
+                        y: '110vh',
+                        x: p.drift,
+                        opacity: [0, 1, 1, 0],
+                        rotate: 360,
+                    }}
+                    transition={{
+                        duration: p.duration,
+                        delay: p.delay,
+                        repeat: Infinity,
+                        ease: 'linear',
+                    }}
+                    style={{
+                        position: 'absolute',
+                        left: `${p.left}%`,
+                        fontSize: `${p.size}px`,
+                    }}
+                >
+                    {p.symbol}
+                </motion.span>
+            ))}
+        </div>
+    )
+}
+
+function Envelope({ onOpen }: { onOpen: () => void }) {
+    const [opening, setOpening] = useState(false)
+
+    function handleClick() {
+        setOpening(true)
+        setTimeout(onOpen, 900)
+    }
+
+    return (
+        <motion.button
+            onClick={handleClick}
+            whileTap={{ scale: 0.96 }}
+            className="relative mx-auto block"
+            style={{ width: 220, height: 150 }}
+            aria-label="Davetiyeyi Ac"
+        >
+            <div className="absolute inset-0 rounded-md bg-white shadow-lg" style={{ top: 20 }} />
+            <svg width="220" height="150" viewBox="0 0 220 150" className="absolute inset-0">
+                <polygon points="0,20 110,90 220,20 220,150 0,150" fill="#ffffff" />
+                <polygon points="0,20 110,90 220,20" fill="#f5f4f2" stroke="#e7e5e4" strokeWidth="1" />
+            </svg>
+            <motion.svg
+                width="220"
+                height="90"
+                viewBox="0 0 220 90"
+                className="absolute left-0 top-0 origin-top"
+                animate={opening ? { rotateX: 180 } : { rotateX: 0 }}
+                transition={{ duration: 0.7, ease: 'easeInOut' }}
+                style={{ transformStyle: 'preserve-3d', zIndex: opening ? 0 : 10 }}
+            >
+                <polygon points="0,0 220,0 110,75" fill="#faf8f6" stroke="#e7e5e4" strokeWidth="1" />
+            </motion.svg>
+            <motion.div
+                initial={{ y: 10, opacity: 0 }}
+                animate={opening ? { y: -40, opacity: 1 } : { y: 10, opacity: 0 }}
+                transition={{ duration: 0.6, delay: 0.3 }}
+                className="absolute left-1/2 top-6 -translate-x-1/2 rounded-sm bg-white shadow-md"
+                style={{ width: 150, height: 90, zIndex: 5 }}
+            />
+        </motion.button>
     )
 }
 
@@ -117,13 +220,15 @@ export default function InvitationView({
     }
 
     return (
-        <main className="min-h-screen bg-stone-100 overflow-x-hidden">
+        <main className="min-h-screen bg-stone-100 overflow-x-hidden relative">
+            {opened && <FallingPetals />}
+
             <AnimatePresence mode="wait">
                 {!opened ? (
                     <motion.div
                         key="cover"
-                        exit={{ opacity: 0, scale: 1.05 }}
-                        transition={{ duration: 0.6, ease: 'easeInOut' }}
+                        exit={{ opacity: 0, scale: 1.08, filter: 'blur(6px)' }}
+                        transition={{ duration: 0.7, ease: 'easeInOut' }}
                         className="relative flex min-h-screen flex-col items-center justify-center px-6"
                         style={{
                             backgroundImage: event.cover_image_url ? `url(${event.cover_image_url})` : undefined,
@@ -132,6 +237,8 @@ export default function InvitationView({
                         }}
                     >
                         {event.cover_image_url && <div className="absolute inset-0 bg-black/40" />}
+                        <FallingPetals />
+
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -141,17 +248,14 @@ export default function InvitationView({
                             <p className={`text-xs tracking-[0.4em] uppercase mb-6 ${event.cover_image_url ? 'text-white/80' : 'text-stone-400'}`}>
                                 {label}
                             </p>
-                            <h1 className={`font-serif text-4xl mb-8 ${event.cover_image_url ? 'text-white' : 'text-stone-800'}`}>
-                                {event.host_names}
-                            </h1>
-                            <motion.button
-                                onClick={() => setOpened(true)}
-                                whileTap={{ scale: 0.95 }}
-                                className={`rounded-full border px-8 py-3 text-sm tracking-widest uppercase transition ${event.cover_image_url ? 'border-white/60 text-white hover:bg-white/10' : 'border-stone-400 text-stone-700 hover:bg-stone-200'
-                                    }`}
-                            >
-                                Davetiyeyi Ac
-                            </motion.button>
+                            <AnimatedTitle
+                                text={event.host_names}
+                                className={`font-serif text-4xl mb-10 ${event.cover_image_url ? 'text-white' : 'text-stone-800'}`}
+                            />
+                            <Envelope onOpen={() => setOpened(true)} />
+                            <p className={`mt-4 text-xs tracking-widest uppercase ${event.cover_image_url ? 'text-white/70' : 'text-stone-400'}`}>
+                                Davetiyeyi Acmak Icin Dokun
+                            </p>
                         </motion.div>
                     </motion.div>
                 ) : (
@@ -159,32 +263,29 @@ export default function InvitationView({
                         key="content"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.6 }}
-                        className="mx-auto max-w-md px-6 py-16"
+                        transition={{ duration: 0.8 }}
+                        className="mx-auto max-w-md px-6 py-16 relative z-10"
                     >
-                        {/* Baslik */}
                         <FadeIn>
                             <p className="text-center text-xs tracking-[0.3em] uppercase text-stone-400 mb-4">{label}</p>
                         </FadeIn>
-                        <FadeIn delay={0.1}>
-                            <h1 className="text-center font-serif text-4xl text-stone-800 mb-2">{event.host_names}</h1>
-                        </FadeIn>
+                        <AnimatedTitle text={event.host_names} className="text-center font-serif text-4xl text-stone-800 mb-2" />
                         <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: 48 }}
-                            transition={{ delay: 0.4, duration: 0.6 }}
+                            transition={{ delay: 1, duration: 0.8 }}
                             className="mx-auto my-8 h-px bg-stone-300"
                         />
 
-                        {/* Tarih + Countdown */}
-                        <FadeIn delay={0.15}>
+                        <FadeIn delay={0.1}>
                             <div className="text-center mb-8">
                                 <p className="text-sm text-stone-400 mb-1">{dayName}</p>
                                 <p className="text-xl text-stone-800">{formattedDate}</p>
                                 <p className="text-sm text-stone-500 mt-1">Saat {formattedTime}</p>
                             </div>
                         </FadeIn>
-                        <FadeIn delay={0.2}>
+
+                        <FadeIn delay={0.15}>
                             <div className="grid grid-cols-4 gap-2 mb-12">
                                 {[
                                     { label: 'Gun', value: countdown.days },
@@ -192,15 +293,18 @@ export default function InvitationView({
                                     { label: 'Dakika', value: countdown.minutes },
                                     { label: 'Saniye', value: countdown.seconds },
                                 ].map((item) => (
-                                    <div key={item.label} className="rounded-xl bg-white p-3 text-center shadow-sm">
+                                    <motion.div
+                                        key={item.label}
+                                        whileHover={{ scale: 1.05 }}
+                                        className="rounded-xl bg-white p-3 text-center shadow-sm"
+                                    >
                                         <p className="text-2xl font-serif text-stone-800 tabular-nums">{item.value}</p>
                                         <p className="text-[10px] uppercase tracking-wide text-stone-400 mt-1">{item.label}</p>
-                                    </div>
+                                    </motion.div>
                                 ))}
                             </div>
                         </FadeIn>
 
-                        {/* Soz / Alinti */}
                         {event.quote_text && (
                             <FadeIn>
                                 <div className="mb-12 text-center">
@@ -209,7 +313,6 @@ export default function InvitationView({
                             </FadeIn>
                         )}
 
-                        {/* Aile bilgisi */}
                         {(event.bride_name || event.groom_name) && (
                             <FadeIn>
                                 <div className="mb-12 rounded-xl bg-white p-6 shadow-sm">
@@ -243,21 +346,18 @@ export default function InvitationView({
                             </FadeIn>
                         )}
 
-                        {/* Aciklama */}
                         {event.description && (
                             <FadeIn>
                                 <p className="text-center leading-relaxed text-stone-600 mb-12">{event.description}</p>
                             </FadeIn>
                         )}
 
-                        {/* Konum */}
                         {event.location_name && (
                             <FadeIn>
                                 <div className="mb-12 rounded-xl bg-white p-6 text-center shadow-sm">
                                     <p className="font-medium text-stone-800">{event.location_name}</p>
                                     {event.location_address && <p className="mt-1 text-sm text-stone-500">{event.location_address}</p>}
                                     {event.location_map_url && (
-
                                         <a
                                             href={event.location_map_url}
                                             target="_blank"
@@ -271,7 +371,6 @@ export default function InvitationView({
                             </FadeIn>
                         )}
 
-                        {/* Love Story */}
                         {loveStory.length > 0 && (
                             <div className="mb-12">
                                 <FadeIn>
@@ -279,7 +378,7 @@ export default function InvitationView({
                                 </FadeIn>
                                 <div className="space-y-4">
                                     {loveStory.map((item, i) => (
-                                        <FadeIn key={item.id} delay={i * 0.08}>
+                                        <FadeIn key={item.id} delay={i * 0.1}>
                                             <div className="rounded-xl bg-white p-5 shadow-sm">
                                                 <p className="text-xs uppercase tracking-wide text-stone-400 mb-2">{item.date_label}</p>
                                                 <p className="text-sm leading-relaxed text-stone-600">{item.description}</p>
@@ -290,7 +389,6 @@ export default function InvitationView({
                             </div>
                         )}
 
-                        {/* Hediye / IBAN */}
                         {event.bank_account_number && (
                             <FadeIn>
                                 <div className="mb-12 rounded-xl bg-white p-6 text-center shadow-sm">
@@ -313,15 +411,11 @@ export default function InvitationView({
                             </FadeIn>
                         )}
 
-                        {/* Misafir Defteri */}
                         <FadeIn>
                             <div className="rounded-xl bg-white p-6 shadow-sm">
                                 <h2 className="text-center font-serif text-lg text-stone-800 mb-6">Katilim Bildirimi</h2>
-
                                 {sent ? (
-                                    <p className="text-center text-sm text-stone-600">
-                                        Tesekkur ederiz, cevabiniz kaydedildi.
-                                    </p>
+                                    <p className="text-center text-sm text-stone-600">Tesekkur ederiz, cevabiniz kaydedildi.</p>
                                 ) : (
                                     <form onSubmit={handleGuestbookSubmit} className="space-y-4">
                                         <input
